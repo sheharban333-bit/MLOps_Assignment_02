@@ -1,0 +1,35 @@
+services:
+  api:
+    image: ${DOCKERHUB_USERNAME}/breast-cancer-triage-api:${IMAGE_TAG}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODEL_VERSION: ${MODEL_VERSION}
+        GIT_SHA: ${GIT_SHA}
+    ports:
+      - "${HOST_PORT}:8000"
+    environment:
+      MODEL_PATH: /app/models/model.joblib
+      DECISION_THRESHOLD: ${DECISION_THRESHOLD}
+      LOG_LEVEL: ${LOG_LEVEL}
+      MODEL_VERSION: ${MODEL_VERSION}
+      GIT_SHA: ${GIT_SHA}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:

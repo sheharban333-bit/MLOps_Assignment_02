@@ -9,8 +9,9 @@ WORKDIR /app
 
 # Install training dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
+COPY wheelhouse/ /tmp/wheelhouse/
+RUN pip install --no-index --find-links=/tmp/wheelhouse --no-cache-dir -r requirements.txt \
+    && rm -rf /tmp/wheelhouse
 # Copy dataset and training files
 COPY data/raw/breast_cancer.csv data/raw/breast_cancer.csv
 COPY training/ training/
@@ -42,14 +43,17 @@ ENV GIT_SHA=${GIT_SHA}
 ENV PYTHONUNBUFFERED=1
 
 # Install serving dependencies only
-RUN pip install --no-cache-dir \
+COPY wheelhouse/ /tmp/wheelhouse/
+RUN pip install --no-index --find-links=/tmp/wheelhouse --no-cache-dir \
     fastapi==0.162.0 \
     uvicorn==0.54.0 \
+    pandas==2.3.3 \
     scikit-learn==1.7.2 \
     numpy==2.2.6 \
     scipy==1.15.3 \
-    joblib==1.6.0
-
+    joblib==1.6.0 \
+    redis==6.4.0 \
+    && rm -rf /tmp/wheelhouse
 # Copy application code
 COPY app/ app/
 

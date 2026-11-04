@@ -6,6 +6,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import redis
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -14,6 +15,8 @@ from pydantic import BaseModel, Field
 MODEL_PATH = os.getenv("MODEL_PATH", "models/model.joblib")
 DECISION_THRESHOLD = float(os.getenv("DECISION_THRESHOLD", "0.5"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+REDIS_HOST = os.getenv("REDIS_HOST")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 
 # Configure logging
 logging.basicConfig(
@@ -26,11 +29,12 @@ logger = logging.getLogger(__name__)
 # Shared variables for the loaded model and model information
 model = None
 model_card = None
+redis_client = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global model, model_card
+    global model, model_card, redis_client
 
     model_file = Path(MODEL_PATH)
     model_card_file = model_file.parent / "model_card.json"
@@ -49,6 +53,18 @@ async def lifespan(app: FastAPI):
         model_card = json.load(file)
 
     logger.info("Model loaded successfully: %s", MODEL_PATH)
+    # Connect to Redis if REDIS_HOST is configured
+    if REDIS_HOST:
+        redis_client = redis.Redis(
+            host=REDIS_HOST,
+            port=REDIS_PORT,
+            decode_responses=True,
+            socket_connect_timeout=2,
+            socket_timeout=2
+        )
+        logger.info("Redis client configured: %s", REDIS_HOST)
+    else:
+        logger.info("Redis is not configured")
 
     yield
 
@@ -141,7 +157,12 @@ def predict(request: PredictionRequest):
         if malignant_probability >= DECISION_THRESHOLD
         else "benign"
     )
-
+    # Increment prediction counter in Redis
+    if redis_client:
+        try:
+            redis_client.incr("total_predictions")
+        except redis.RedisError as e:
+            logger.warning("Redis unavailable; prediction counter not updated: %s", e)
     return {
         "label": label,
         "malignant_probability": malignant_probability,
@@ -167,8 +188,17 @@ def model_info():
     }
 @app.get("/stats")
 def stats():
+    if redis_client:
+        try:
+            total = redis_client.get("total_predictions")
+            return {
+                "total_predictions": int(total) if total else 0
+            }
+        except redis.RedisError as e:
+            logger.warning("Redis unavailable: %s", e)
+
     return {
         "total_predictions": 0,
-        "message": "Redis statistics will be implemented in Milestone 4"
+        "message": "Redis is unavailable or not configured"
     }
 # Baseline rebuild timing test
