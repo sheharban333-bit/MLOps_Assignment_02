@@ -1,0 +1,9 @@
+.git
+.dvc/cache
+dvc-remote
+__pycache__
+*.pyc
+.venv
+venv
+.env
+.gitignore

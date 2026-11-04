@@ -171,3 +171,4 @@ def stats():
         "total_predictions": 0,
         "message": "Redis statistics will be implemented in Milestone 4"
     }
+# Baseline rebuild timing test
