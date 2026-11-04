@@ -1,0 +1,37 @@
+schema: '2.0'
+stages:
+  train:
+    cmd: python training/train.py --data-path data/raw/breast_cancer.csv 
+      --output-dir models --model-version 1.0.0
+    deps:
+    - path: data/raw/breast_cancer.csv
+      hash: md5
+      md5: d7be26fe20e761af4a378dd3e5ab8e98
+      size: 115636
+    - path: training/train.py
+      hash: md5
+      md5: 757c264f90c1d435080e0bc4ea5a7d6f
+      size: 5753
+    params:
+      params.yaml:
+        models:
+          logistic_regression:
+            max_iter: 2000
+            C: 0.5
+          random_forest:
+            n_estimators: 100
+            max_depth: 10
+        seed: 42
+    outs:
+    - path: models/metrics.json
+      hash: md5
+      md5: 2d142f8d6814b1dbd5e1ca9604c77dd8
+      size: 779
+    - path: models/model.joblib
+      hash: md5
+      md5: 95841a1a888303496652b17656339f2e
+      size: 3089
+    - path: models/model_card.json
+      hash: md5
+      md5: 6801fe5348cff53af41602c2de74301f
+      size: 1383

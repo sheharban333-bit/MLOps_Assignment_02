@@ -1,0 +1,11 @@
+
+seed: 42
+
+models:
+  logistic_regression:
+    max_iter: 2000
+    C: 0.5
+
+  random_forest:
+    n_estimators: 100
+    max_depth: 10

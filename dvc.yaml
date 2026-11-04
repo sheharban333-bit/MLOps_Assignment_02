@@ -1,0 +1,18 @@
+stages:
+  train:
+    cmd: python training/train.py --data-path data/raw/breast_cancer.csv --output-dir models --model-version 1.0.0
+
+    deps:
+      - data/raw/breast_cancer.csv
+      - training/train.py
+
+    params:
+      - seed
+      - models
+
+    outs:
+      - models/model.joblib
+      - models/model_card.json
+
+    metrics:
+      - models/metrics.json
