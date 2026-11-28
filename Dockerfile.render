@@ -1,0 +1,65 @@
+
+# ==================================
+# Stage 1: Restore Dataset and Train
+# ==================================
+FROM python:3.10.19-slim AS trainer
+
+WORKDIR /app
+
+# Install project dependencies and DVC
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir dvc==3.67.1
+
+# Copy project files, including DVC remote
+COPY . .
+
+# Point DVC to the remote included in this repository
+RUN dvc remote modify storage url /app/dvc-remote
+
+# Restore dataset
+RUN dvc pull data/raw/breast_cancer.csv
+
+# Train existing model
+RUN python training/train.py \
+    --data-path data/raw/breast_cancer.csv \
+    --output-dir models \
+    --model-version 1.0.0
+
+
+# ==================================
+# Stage 2: Production FastAPI
+# ==================================
+FROM python:3.10.19-slim AS production
+
+WORKDIR /app
+
+# Install runtime dependencies
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application
+COPY app/ ./app/
+
+# Copy generated model artifacts
+COPY --from=trainer /app/models/ ./models/
+
+# Runtime configuration
+ENV MODEL_PATH=/app/models/model.joblib
+ENV DECISION_THRESHOLD=0.5
+ENV LOG_LEVEL=INFO
+ENV PYTHONUNBUFFERED=1
+
+# Render uses its assigned PORT (default 10000)
+EXPOSE 10000
+
+# Non-root user
+RUN useradd --uid 1000 --create-home appuser && \
+    chown -R appuser:appuser /app
+
+USER 1000
+
+# Start FastAPI using Render's PORT
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
